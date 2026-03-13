@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Kids Learning World</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;font-family:Comic Sans MS;text-align:center;overflow-x:hidden;background: linear-gradient(120deg,#a8edea,#fed6e3);}
+#musicBtn{position:fixed;top:10px;right:10px;z-index:20;padding:10px 15px;border:none;border-radius:10px;background:#ff6b6b;color:white;cursor:pointer;}
+.confetti{position:absolute;width:10px;height:10px;opacity:0.8;pointer-events:none;animation:fall 2s linear forwards;}
+@keyframes fall{0%{transform:translateY(0) rotate(0deg);}100%{transform:translateY(300px) rotate(360deg);opacity:0;}}
+#cover{position:fixed;top:0;left:0;width:100%;height:100%;background: linear-gradient(135deg,#ff9ff3,#feca57,#48dbfb,#1dd1a1);display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:10;}
+#cover h1{font-size:48px;color:white;text-shadow:2px 2px 5px #000;margin-bottom:20px;}
+#cover button{font-size:24px;padding:15px 30px;border:none;border-radius:15px;background:#ff6b6b;color:white;cursor:pointer;box-shadow:0 0 10px #000;}
+.balloon,.star{position:absolute;border-radius:50%;opacity:0.8;z-index:0;}
+.star{background:yellow;width:10px;height:10px;animation:twinkle 2s infinite alternate;}
+@keyframes twinkle{0%{opacity:0.3;}100%{opacity:1;}}
+section{background:white;margin:15px auto;width:90%;max-width:800px;padding:15px;border-radius:15px;box-shadow:0 0 10px gray;position:relative;z-index:1;}
+button{padding:10px 20px;font-size:16px;margin:8px;cursor:pointer;background:#4CAF50;color:white;border:none;border-radius:8px;}
+#character{font-size:70px;} #helper{font-size:40px;} #question{font-size:26px;margin:15px;}
+input{font-size:20px;padding:6px;width:120px;text-align:center;}
+#teacher{display:none;background:#fff4c4;padding:10px;border-radius:10px;}
+#memory span{font-size:45px; cursor:pointer; margin:10px; user-select:none; transition: transform 0.3s ease;}
+#memory span.correct{background:#a2f2a2;transform:scale(1.2);}
+#memory span.wrong{background:#f2a2a2;transform:scale(1.2);}
+#memoryBtns button{background:#ff9f43;color:white;}
+#abcDisplay span{font-size:40px;margin:5px;display:inline-block;transition: transform 0.3s ease, color 0.3s ease;}
+#abcDisplay .highlight{color:red;animation:bounce 0.6s;}
+@keyframes bounce{0%{transform: scale(1);}30%{transform: scale(1.5);}50%{transform: scale(1.2);}70%{transform: scale(1.4);}100%{transform: scale(1);}}
+</style>
+</head>
+<body>
+
+<button id="musicBtn" onclick="toggleMusic()">Pause Music</button>
+
+<div id="cover">
+<h1>⭐ Kids Learning World ⭐</h1>
+<button onclick="startGame()">Start Learning</button>
+</div>
+
+<header>⭐ Kids Learning World ⭐</header>
+
+<section id="worldMap" style="display:none">
+<h2>🗺 Game World</h2>
+<button onclick="showMath()">Math Game</button>
+<button onclick="showMemory()">Memory Game</button>
+<button onclick="showABC()">ABC Rhymes</button>
+</section>
+
+<section id="mathGame" style="display:none">
+<div id="character">🧙‍♂️</div>
+<div id="helper">🐶</div>
+<div id="question"></div>
+<input id="answer">
+<br>
+<button onclick="checkAnswer()">Submit</button>
+<button onclick="mystery()">🎁 Mystery</button>
+<div id="levelDisplay">Level: 1</div>
+<div id="score">Score: 0</div>
+<div id="coins">Coins: 0</div>
+<div id="teacher">👩‍🏫 <span id="explanation"></span></div>
+</section>
+
+<section id="memoryGame" style="display:none">
+<h2>🎮 Memory Game</h2>
+<div id="memory" style="display:grid; grid-template-columns: repeat(4, 70px); justify-content:center; gap:10px;"></div>
+<div id="memoryScore" style="margin-top:15px; font-size:20px;">Matches: 0</div>
+<div id="memoryBtns">
+<button onclick="hintMemory()">Hint</button>
+<button onclick="shuffleMemory()">Shuffle</button>
+</div>
+</section>
+
+<section id="abcRhyme" style="display:none">
+<h2>🎵 ABC Rhymes</h2>
+<div id="abcDisplay"></div>
+<button onclick="playABC()">Play ABC Song</button>
+<button onclick="pauseABC()">Pause ABC Song</button>
+</section>
+
+<section id="shopSection" style="display:none">
+<h2>🏪 Character Shop</h2>
+<button onclick="buy('🤖',30)">Robot (30)</button>
+<button onclick="buy('🦖',50)">Dinosaur (50)</button>
+</section>
+
+<section id="leaderboardSection" style="display:none">
+<h2>🏆 Leaderboard</h2>
+<ol id="leaderboard"></ol>
+</section>
+
+<script>
+let score=0, coins=0, player="Player", num1,num2,operator,correctAnswer, level=1;
+let abcInterval=null, abcIndex=0;
+let music=new Audio("https://cdn.pixabay.com/download/audio/2022/02/23/audio_6cfa2a5d14.mp3"); music.loop=true; music.volume=0.2;
+let correctSound=new Audio("https://www.soundjay.com/human/sounds/applause-8.mp3");
+let wrongSound=new Audio("https://www.soundjay.com/human/sounds/boo-01.mp3");
+
+// MUSIC & VOICE
+document.body.addEventListener("click",()=>{ music.play(); },{once:true});
+function toggleMusic(){ if(music.paused){music.play(); document.getElementById("musicBtn").innerText="Pause Music";} else{music.pause(); document.getElementById("musicBtn").innerText="Play Music";} }
+function speak(t){ let msg=new SpeechSynthesisUtterance(t); msg.rate=0.6; msg.pitch=1.2; let voices=speechSynthesis.getVoices(); msg.voice=voices.find(v=>v.name.toLowerCase().includes("female"))||voices[0]; speechSynthesis.speak(msg); }
+
+// START GAME & BACKGROUND
+function startGame(){ document.getElementById("cover").style.display="none"; document.getElementById("worldMap").style.display="block"; document.getElementById("shopSection").style.display="block"; document.getElementById("leaderboardSection").style.display="block"; createBackgroundBalloons(20); createStars(30);}
+function createBackgroundBalloons(n){for(let i=0;i<n;i++){let b=document.createElement("div");b.className="balloon";b.style.width=b.style.height=(30+Math.random()*40)+"px"; b.style.background=["#ff6b6b","#feca57","#48dbfb","#1dd1a1"][Math.floor(Math.random()*4)];b.style.left=Math.random()*100+"vw"; b.style.bottom="-50px"; b.style.animationDuration=(8+Math.random()*8)+"s";document.body.appendChild(b);}}
+function createStars(n){for(let i=0;i<n;i++){let s=document.createElement("div");s.className="star";s.style.left=Math.random()*100+"vw"; s.style.top=Math.random()*100+"vh"; s.style.width=s.style.height=(5+Math.random()*5)+"px"; document.body.appendChild(s);}}
+function hideAllGames(){document.getElementById("mathGame").style.display="none";document.getElementById("memoryGame").style.display="none";document.getElementById("abcRhyme").style.display="none";}
+function showMath(){ hideAllGames(); document.getElementById("mathGame").style.display="block"; newQuestion();}
+function showMemory(){ hideAllGames(); document.getElementById("memoryGame").style.display="block"; setupMemory();}
+function showABC(){ hideAllGames(); document.getElementById("abcRhyme").style.display="block"; setupABC();}
+
+// MATH GAME WITH DIVISION WHOLE NUMBERS
+function updateLevel(){ if(score>=50 && level===1){level=2; speak("Level 2! Multiplication added!"); document.getElementById("levelDisplay").innerText="Level: 2";}
+else if(score>=120 && level===2){level=3; speak("Level 3! Division added!"); document.getElementById("levelDisplay").innerText="Level: 3";}}
+function newQuestion(){ let ops=["+","-"]; if(level>=2) ops.push("*"); if(level>=3) ops.push("/"); operator=ops[Math.floor(Math.random()*ops.length)]; num2=Math.floor(Math.random()*12)+1;
+if(operator==="/"){ let temp=Math.floor(Math.random()*12)+1; num1=temp*num2;} else{num1=Math.floor(Math.random()*12)+1;} 
+if(operator==="+") correctAnswer=num1+num2; if(operator==="-") correctAnswer=num1-num2; if(operator==="*") correctAnswer=num1*num2; if(operator==="/") correctAnswer=num1/num2;
+document.getElementById("question").innerText=num1+" "+operator+" "+num2+" = ?"; document.getElementById("answer").value="";}
+function checkAnswer(){ let ans=parseFloat(document.getElementById("answer").value); if(ans===correctAnswer){ score+=10; coins+=5; launchConfetti(); speak("Amazing! Keep going!"); updateLevel(); saveScore(); newQuestion();}
+else{ speak("Don't worry! Let's solve it together."); showExplanation();} document.getElementById("score").innerText="Score: "+score; document.getElementById("coins").innerText="Coins: "+coins;}
+function showExplanation(){let text=num1+" "+operator+" "+num2+" equals "+correctAnswer; document.getElementById("teacher").style.display="block"; document.getElementById("explanation").innerText=text; speak(text);}
+function buy(c,price){ if(coins>=price){ coins-=price; document.getElementById("character").innerText=c; document.getElementById("coins").innerText="Coins: "+coins; speak("Character unlocked!");} else{ alert("Not enough coins!");}}
+function mystery(){ let reward=Math.floor(Math.random()*20)+5; coins+=reward; alert("You won "+reward+" coins!"); document.getElementById("coins").innerText="Coins: "+coins;}
+function saveScore(){ let board=JSON.parse(localStorage.getItem("scores")||"[]"); board.push({name:player,score:score}); board.sort((a,b)=>b.score-a.score); board=board.slice(0,5); localStorage.setItem("scores",JSON.stringify(board)); showBoard();}
+function showBoard(){ let board=JSON.parse(localStorage.getItem("scores")||"[]"); let list=document.getElementById("leaderboard"); list.innerHTML=""; board.forEach(s=>{ let li=document.createElement("li"); li.innerText=s.name+" - "+s.score; list.appendChild(li);}); }
+showBoard();
+
+// MEMORY GAME
+let memoryCards=["🐶","🐱","🦄","🦁","🐶","🐱","🦄","🦁"];
+let firstCard=null,secondCard=null,lockBoard=false,matches=0;
+let memory=document.getElementById("memory");
+function setupMemory(){ matches=0; document.getElementById("memoryScore").innerText="Matches: 0"; memoryCards.sort(()=>0.5-Math.random()); memory.innerHTML="";
+memoryCards.forEach(c=>{ let span=document.createElement("span"); span.innerText="❓"; span.dataset.value=c; span.onclick=()=>flipCard(span); memory.appendChild(span); });}
+function flipCard(card){ if(lockBoard||card===firstCard) return; card.innerText=card.dataset.value; if(!firstCard){firstCard=card; return;} secondCard=card; checkMatch();}
+function checkMatch(){ if(firstCard.dataset.value===secondCard.dataset.value){ matches++; firstCard.classList.add("correct"); secondCard.classList.add("correct"); speak("Great! You matched a pair!"); launchConfetti(); correctSound.currentTime=0; correctSound.play(); document.getElementById("memoryScore").innerText="Matches: "+matches; firstCard=null; secondCard=null; if(matches===memoryCards.length/2){ speak("Amazing! You matched all cards!"); setTimeout(setupMemory,2000); }} else { lockBoard=true; firstCard.classList.add("wrong"); secondCard.classList.add("wrong"); wrongSound.currentTime=0; wrongSound.play(); setTimeout(()=>{ firstCard.innerText="❓"; secondCard.innerText="❓"; firstCard.classList.remove("wrong"); secondCard.classList.remove("wrong"); firstCard=null; secondCard=null; lockBoard=false; },1000);}}
+function hintMemory(){ memory.querySelectorAll("span").forEach(s=>{ if(!s.classList.contains("correct")){ s.innerText=s.dataset.value; setTimeout(()=>{ if(!s.classList.contains("correct")) s.innerText="❓"; },800); }});}
+function shuffleMemory(){ let remaining=[]; memory.querySelectorAll("span").forEach(s=>{ if(!s.classList.contains("correct")) remaining.push(s.dataset.value);}); remaining.sort(()=>0.5-Math.random()); memory.querySelectorAll("span").forEach((s,i)=>{ if(!s.classList.contains("correct")) s.dataset.value=remaining.shift(); s.innerText="❓";});}
+
+// ABC SONG
+let abcData=[{letter:"A",word:"Apple",emoji:"🍎"},{letter:"B",word:"Ball",emoji:"⚽"},{letter:"C",word:"Cat",emoji:"🐱"},{letter:"D",word:"Dog",emoji:"🐶"},{letter:"E",word:"Elephant",emoji:"🐘"},{letter:"F",word:"Fish",emoji:"🐟"},{letter:"G",word:"Giraffe",emoji:"🦒"},{letter:"H",word:"Hat",emoji:"🎩"},{letter:"I",word:"Ice Cream",emoji:"🍦"},{letter:"J",word:"Juice",emoji:"🧃"},{letter:"K",word:"Kite",emoji:"🪁"},{letter:"L",word:"Lion",emoji:"🦁"},{letter:"M",word:"Monkey",emoji:"🐵"},{letter:"N",word:"Nest",emoji:"🪺"},{letter:"O",word:"Owl",emoji:"🦉"},{letter:"P",word:"Penguin",emoji:"🐧"},{letter:"Q",word:"Queen",emoji:"👸"},{letter:"R",word:"Rabbit",emoji:"🐇"},{letter:"S",word:"Sun",emoji:"☀️"},{letter:"T",word:"Tiger",emoji:"🐯"},{letter:"U",word:"Umbrella",emoji:"☂️"},{letter:"V",word:"Violin",emoji:"🎻"},{letter:"W",word:"Whale",emoji:"🐋"},{letter:"X",word:"Xylophone",emoji:"🎼"},{letter:"Y",word:"Yogurt",emoji:"🥛"},{letter:"Z",word:"Zebra",emoji:"🦓"}];
+function setupABC(){ let display=document.getElementById("abcDisplay"); display.innerHTML=""; abcData.forEach(d=>{ let span=document.createElement("span"); span.innerText=d.letter+" "+d.emoji; display.appendChild(span); }); }
+function playABC(){ if(abcInterval) return; let display=document.getElementById("abcDisplay"); let spans=display.querySelectorAll("span"); function speakLetter(){ if(abcIndex>=abcData.length){ abcInterval=null; abcIndex=0; return;} spans.forEach(s=>s.classList.remove("highlight")); spans[abcIndex].classList.add("highlight"); let t=`${abcData[abcIndex].letter}, for ${abcData[abcIndex].word}`; let msg=new SpeechSynthesisUtterance(t); msg.rate=0.6; msg.pitch=1.2; let voices=speechSynthesis.getVoices(); msg.voice=voices.find(v=>v.name.toLowerCase().includes("female"))||voices[0]; speechSynthesis.speak(msg); msg.onend=()=>{ abcIndex++; abcInterval=setTimeout(speakLetter,500); } } speakLetter();}
+function pauseABC(){ if(abcInterval){ clearTimeout(abcInterval); abcInterval=null; speechSynthesis.cancel(); }}
+
+// CONFETTI
+function launchConfetti(){ for(let i=0;i<30;i++){ let c=document.createElement("div"); c.className="confetti"; c.style.background=["#ff6b6b","#feca57","#48dbfb","#1dd1a1","#ff9ff3"][Math.floor(Math.random()*5)]; c.style.left=Math.random()*100+"vw"; c.style.top="0px"; c.style.width=c.style.height=(5+Math.random()*10)+"px"; c.style.animationDuration=(1+Math.random()*1.5)+"s"; document.body.appendChild(c); setTimeout(()=>{c.remove();},2000); } }
+</script>
+</body>
+</html>
